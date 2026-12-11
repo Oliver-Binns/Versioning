@@ -60,7 +60,11 @@ runs:
           echo "Binary downloaded successfully for $REF"
           chmod +x "$BIN_DIR/Run"
         else
-          echo "Binary not available for $REF, falling back to swift build"
+          if [ -z "$BINARY_NAME" ]; then
+            echo "No prebuilt binary for $(uname -s)/$(uname -m), falling back to swift build"
+          else
+            echo "Binary not available for $REF, falling back to swift build"
+          fi
           cd "${{ github.action_path }}" && swift build -c release
           cp "${{ github.action_path }}/.build/release/Run" "$BIN_DIR/Run"
         fi

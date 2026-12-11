@@ -45,17 +45,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-linux:
-    name: Build Linux Binary (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
+    name: Build Linux Binaries
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-    strategy:
-      matrix:
-        include:
-          - runner: ubuntu-latest
-            arch: x86_64
-          - runner: ubuntu-24.04-arm
-            arch: aarch64
 
     steps:
       - name: Checkout
@@ -63,14 +56,14 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      - name: Build Binary
-        # Statically link the Swift runtime and Foundation so the binary
-        # runs on runners without a Swift toolchain installed.
+      - name: Build Static Binaries
+        # Cross-compiles fully static x86_64 and aarch64 binaries with the
+        # Swift Static Linux SDK, so they run on any Linux distribution.
         run: |
-          swift build -c release --static-swift-stdlib
-          cp .build/release/Run "Run-linux-${{ matrix.arch }}"
+          docker build -f .github/linux-build/Dockerfile --output type=local,dest=out .
+          file out/*
 
-      - name: Upload Binary to Release
-        run: gh release upload "$TAG" "Run-linux-${{ matrix.arch }}" --clobber
+      - name: Upload Binaries to Release
+        run: gh release upload "$TAG" out/Run-linux-x86_64 out/Run-linux-aarch64 --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,45 @@
+# Builds fully static Linux binaries (x86_64 and aarch64) using the
+# Swift Static Linux SDK. The Swift version is set by the FROM tag below,
+# which Dependabot keeps up to date; the matching SDK is downloaded and
+# verified against swift.org's PGP signature at build time.
+#
+# Usage (from the repository root):
+#   docker build -f .github/linux-build/Dockerfile --output type=local,dest=out .
+
+FROM swift:6.4.3 AS build
+
+# The SDK bundle's own version, part of its file name. It has changed between
+# Swift releases before; if a Swift bump fails to download the SDK, check
+# https://www.swift.org/install/linux/ for the new file name.
+ARG STATIC_SDK_SUFFIX=0.1.0
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN set -eu; \
+    SWIFT_VERSION="$(swift --version 2>&1 | sed -nE 's/.*Swift version ([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/p' | head -n1)"; \
+    test -n "$SWIFT_VERSION"; \
+    BUNDLE="swift-${SWIFT_VERSION}-RELEASE_static-linux-${STATIC_SDK_SUFFIX}.artifactbundle.tar.gz"; \
+    URL="https://download.swift.org/swift-${SWIFT_VERSION}-release/static-sdk/swift-${SWIFT_VERSION}-RELEASE/${BUNDLE}"; \
+    cd /tmp; \
+    curl -fsSLO "$URL"; \
+    curl -fsSLO "$URL.sig"; \
+    export GNUPGHOME="$(mktemp -d)"; \
+    curl -fsSL https://swift.org/keys/all-keys.asc | gpg --batch --quiet --import -; \
+    gpg --batch --verify "$BUNDLE.sig" "$BUNDLE"; \
+    swift sdk install "/tmp/$BUNDLE"; \
+    rm -rf "$GNUPGHOME" "/tmp/$BUNDLE" "/tmp/$BUNDLE.sig"
+
+WORKDIR /src
+COPY . .
+
+RUN set -eu; \
+    mkdir -p /out; \
+    for ARCH in x86_64 aarch64; do \
+      swift build -c release --swift-sdk "${ARCH}-swift-linux-musl"; \
+      cp ".build/${ARCH}-swift-linux-musl/release/Run" "/out/Run-linux-${ARCH}"; \
+    done
+
+FROM scratch
+COPY --from=build /out/ /
