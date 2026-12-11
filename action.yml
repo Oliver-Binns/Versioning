@@ -48,8 +48,15 @@ runs:
           fi
         fi
 
-        DOWNLOAD_URL="https://github.com/Oliver-Binns/Versioning/releases/download/$REF/Run"
-        if curl -fsSL -o "$BIN_DIR/Run" "$DOWNLOAD_URL"; then
+        case "$(uname -s)/$(uname -m)" in
+          Darwin/*)              BINARY_NAME="Run" ;;
+          Linux/x86_64)          BINARY_NAME="Run-linux-x86_64" ;;
+          Linux/aarch64|Linux/arm64) BINARY_NAME="Run-linux-aarch64" ;;
+          *)                     BINARY_NAME="" ;;
+        esac
+
+        DOWNLOAD_URL="https://github.com/Oliver-Binns/Versioning/releases/download/$REF/$BINARY_NAME"
+        if [ -n "$BINARY_NAME" ] && curl -fsSL -o "$BIN_DIR/Run" "$DOWNLOAD_URL"; then
           echo "Binary downloaded successfully for $REF"
           chmod +x "$BIN_DIR/Run"
         else

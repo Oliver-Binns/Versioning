@@ -15,8 +15,11 @@ on:
         required: true
         type: string
 
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
 jobs:
-  build:
+  build-macos:
     name: Build macOS Binary
     runs-on: macos-26
     permissions:
@@ -25,6 +28,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
 
       - name: Build Universal Binary
         run: |
@@ -35,6 +40,37 @@ jobs:
             .build/x86_64-apple-macosx/release/Run
 
       - name: Upload Binary to Release
-        run: gh release upload ${{ github.event.release.tag_name || inputs.tag }} Run
+        run: gh release upload "$TAG" Run --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-linux:
+    name: Build Linux Binary (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Build Binary
+        # Statically link the Swift runtime and Foundation so the binary
+        # runs on runners without a Swift toolchain installed.
+        run: |
+          swift build -c release --static-swift-stdlib
+          cp .build/release/Run "Run-linux-${{ matrix.arch }}"
+
+      - name: Upload Binary to Release
+        run: gh release upload "$TAG" "Run-linux-${{ matrix.arch }}" --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
