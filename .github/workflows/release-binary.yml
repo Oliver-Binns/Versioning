@@ -15,8 +15,11 @@ on:
         required: true
         type: string
 
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
 jobs:
-  build:
+  build-macos:
     name: Build macOS Binary
     runs-on: macos-26
     permissions:
@@ -25,6 +28,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
 
       - name: Build Universal Binary
         run: |
@@ -35,6 +40,30 @@ jobs:
             .build/x86_64-apple-macosx/release/Run
 
       - name: Upload Binary to Release
-        run: gh release upload ${{ github.event.release.tag_name || inputs.tag }} Run
+        run: gh release upload "$TAG" Run --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-linux:
+    name: Build Linux Binaries
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Build Static Binaries
+        # Cross-compiles fully static x86_64 and aarch64 binaries with the
+        # Swift Static Linux SDK, so they run on any Linux distribution.
+        run: |
+          docker build -f .github/linux-build/Dockerfile --output type=local,dest=out .
+          file out/*
+
+      - name: Upload Binaries to Release
+        run: gh release upload "$TAG" out/Run-linux-x86_64 out/Run-linux-aarch64 --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

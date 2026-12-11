@@ -15,4 +15,10 @@ updates:
     schedule:
       interval: "weekly"
 
+  # Swift toolchain used to build the static Linux binaries
+  - package-ecosystem: "docker"
+    directory: "/.github/linux-build"
+    schedule:
+      interval: "weekly"
+
 

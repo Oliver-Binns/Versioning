@@ -1,0 +1,44 @@
+name: Linux Build
+
+# Checks that the static Linux binaries still build and run, e.g. when
+# Dependabot bumps the Swift version in .github/linux-build/Dockerfile.
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '.github/linux-build/**'
+      - '.github/workflows/linux-build.yml'
+      - '.dockerignore'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - 'Sources/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build static Linux binaries
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build Static Binaries
+        run: |
+          docker build -f .github/linux-build/Dockerfile --output type=local,dest=out .
+          file out/*
+
+      - name: Check binaries are statically linked
+        run: |
+          for BINARY in out/Run-linux-x86_64 out/Run-linux-aarch64; do
+            file "$BINARY" | grep -qE 'static(ally|-pie) linked' \
+              || { echo "$BINARY is not statically linked" >&2; exit 1; }
+          done
+
+      - name: Smoke test on glibc and musl
+        run: |
+          out/Run-linux-x86_64 --help
+          docker run --rm -v "$PWD/out:/out:ro" alpine /out/Run-linux-x86_64 --help
