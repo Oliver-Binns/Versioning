@@ -41,7 +41,8 @@ RUN set -eu; \
     mkdir -p /out; \
     for ARCH in x86_64 aarch64; do \
       swift build -c release --swift-sdk "${ARCH}-swift-linux-musl"; \
-      cp ".build/${ARCH}-swift-linux-musl/release/Run" "/out/Run-linux-${ARCH}"; \
+      BIN_PATH="$(swift build -c release --swift-sdk "${ARCH}-swift-linux-musl" --show-bin-path)"; \
+      cp "${BIN_PATH}/Run" "/out/Run-linux-${ARCH}"; \
     done
 
 FROM scratch
