@@ -17,16 +17,19 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
  && rm -rf /var/lib/apt/lists/*
 
+# SWIFT_SIGNING_KEY is set by the official swift image to the key that signs
+# that release, so it moves with the FROM tag when Dependabot bumps it.
 RUN set -eu; \
-    SWIFT_VERSION="$(swift --version 2>&1 | sed -nE 's/.*Swift version ([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/p' | head -n1)"; \
-    test -n "$SWIFT_VERSION"; \
-    BUNDLE="swift-${SWIFT_VERSION}-RELEASE_static-linux-${STATIC_SDK_SUFFIX}.artifactbundle.tar.gz"; \
-    URL="https://download.swift.org/swift-${SWIFT_VERSION}-release/static-sdk/swift-${SWIFT_VERSION}-RELEASE/${BUNDLE}"; \
+    TOOLCHAIN_VERSION="$(swift --version 2>&1 | sed -nE 's/.*Swift version ([0-9]+\.[0-9]+(\.[0-9]+)?).*/\1/p' | head -n1)"; \
+    test -n "$TOOLCHAIN_VERSION"; \
+    test -n "$SWIFT_SIGNING_KEY"; \
+    BUNDLE="swift-${TOOLCHAIN_VERSION}-RELEASE_static-linux-${STATIC_SDK_SUFFIX}.artifactbundle.tar.gz"; \
+    URL="https://download.swift.org/swift-${TOOLCHAIN_VERSION}-release/static-sdk/swift-${TOOLCHAIN_VERSION}-RELEASE/${BUNDLE}"; \
     cd /tmp; \
     curl -fsSLO "$URL"; \
     curl -fsSLO "$URL.sig"; \
     export GNUPGHOME="$(mktemp -d)"; \
-    curl -fsSL https://swift.org/keys/all-keys.asc | gpg --batch --quiet --import -; \
+    gpg --batch --quiet --keyserver keyserver.ubuntu.com --recv-keys "$SWIFT_SIGNING_KEY"; \
     gpg --batch --verify "$BUNDLE.sig" "$BUNDLE"; \
     swift sdk install "/tmp/$BUNDLE"; \
     rm -rf "$GNUPGHOME" "/tmp/$BUNDLE" "/tmp/$BUNDLE.sig"
