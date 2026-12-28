@@ -52,6 +52,22 @@ And pass the GitHub Token as a parameter:
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+By default, tags are created without a prefix (e.g. `1.0.0`).
+Set `V_PREFIX` to `true` to create tags such as `v1.0.0`, which Go modules require:
+
+```
+- name: Increment Version
+  id: versioning
+  uses: Oliver-Binns/Versioning@main
+  with:
+    ACTION_TYPE: 'Release'
+    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    V_PREFIX: true
+```
+
+You can turn this on for a repository with existing unprefixed tags: numbering continues from the latest release.
+The `release_version` output never includes the prefix.
+
 The release action outputs the version number it has released.
 You can access it using the GitHub output values:
 

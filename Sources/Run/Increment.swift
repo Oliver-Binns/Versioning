@@ -15,13 +15,16 @@ struct Increment: AsyncParsableCommand {
     @Option(name: .long, help: "True if a Git tag should be created but not a GitHub release")
     private var tagOnly: Bool = false
 
+    @Option(name: .long, help: "True if the Git tag should be prefixed with 'v'. For example, v1.0.0")
+    private var vPrefix: Bool = false
+
     @Flag(name: .shortAndLong)
     private var verbose = false
     
     mutating func run() async throws {
         let session = GitHubAPISession(repository: repository, apiToken: token)
         if let version = try await Releaser(session: session, verbose: verbose)
-            .makeRelease(sha: sha, tagOnly: tagOnly) {
+            .makeRelease(sha: sha, tagOnly: tagOnly, vPrefix: vPrefix) {
             print(version)
         }
     }
