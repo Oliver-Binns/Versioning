@@ -3,6 +3,7 @@ import GitHubAPI
 
 final class MockAPISession: APISession {
     var previousReleaseExists: Bool = false
+    var latestTag = "1.0.0"
     var useMultiCommit: Bool = false
     var didCallCompare: (String, String)?
     
@@ -11,7 +12,7 @@ final class MockAPISession: APISession {
     
     func latestRelease() async throws -> String {
         if previousReleaseExists {
-            return "1.0.0"
+            return latestTag
         }
         throw GitHubAPIError.notFound
     }

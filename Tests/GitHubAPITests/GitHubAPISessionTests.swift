@@ -112,6 +112,32 @@ extension GitHubAPISessionTests {
         try await sut.createRelease(version: version)
     }
     
+    func testCreateReleaseNameHasSingleVPrefix() async throws {
+        let file = try XCTUnwrap(
+            Bundle.module.url(forResource: "LatestRelease", withExtension: "json")
+        )
+
+        for tag in ["1.2.3", "v1.2.3"] {
+            MockURLProtocol.requestHandler = { request in
+                let stream = try XCTUnwrap(request.httpBodyStream)
+                stream.open()
+                defer { stream.close() }
+                let body = try XCTUnwrap(
+                    JSONSerialization.jsonObject(with: stream) as? [String: Any]
+                )
+                XCTAssertEqual(body["name"] as? String, "v1.2.3")
+                XCTAssertEqual(body["tag_name"] as? String, tag)
+
+                return try (
+                    HTTPURLResponse.success(url: XCTUnwrap(request.url)),
+                    Data(contentsOf: file)
+                )
+            }
+
+            try await sut.createRelease(version: tag)
+        }
+    }
+
     func verifyHeaders(request: URLRequest,
                        file: StaticString = #filePath,
                        line: UInt = #line) {

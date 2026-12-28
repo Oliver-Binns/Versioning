@@ -68,7 +68,7 @@ public final class GitHubAPISession {
     }
     
     public func createRelease(version: String) async throws {
-        let name = "v\(version)"
+        let name = version.hasPrefix("v") ? version : "v\(version)"
         let requestObject = CreateReleaseRequest(
             name: name,
             tagName: version.description,

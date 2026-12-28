@@ -18,6 +18,11 @@ inputs:
     required: false
     type: boolean
     default: false
+  V_PREFIX:
+    description: "True if the Git tag should be prefixed with 'v'; e.g. v1.0.0. Required for Go modules"
+    required: false
+    type: boolean
+    default: false
   CONTAINS_BREAKING_CHANGE:
     description: 'Whether the commit being validated contains a breaking change to the public facing API'
     required: false
@@ -25,7 +30,7 @@ inputs:
 
 outputs:
   release_version:
-    description: "Release version in semantic format; e.g. 1.0.0"
+    description: "Release version in semantic format, without any tag prefix; e.g. 1.0.0"
     value: ${{ steps.release.outputs.version }}
 runs:
   using: "composite"
@@ -87,6 +92,7 @@ runs:
           --sha $GITHUB_SHA \
           --token ${{inputs.GITHUB_TOKEN}} \
           --tag-only ${{inputs.TAG_ONLY}} \
+          --v-prefix ${{inputs.V_PREFIX}} \
         )
 
         echo "version=$version" >> $GITHUB_OUTPUT

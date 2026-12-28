@@ -10,7 +10,7 @@ struct Releaser {
         self.verbose = verbose
     }
     
-    func makeRelease(sha: String, tagOnly: Bool = false) async throws -> Version? {
+    func makeRelease(sha: String, tagOnly: Bool = false, vPrefix: Bool = false) async throws -> Version? {
         let (initialVersion, commits) = try await fetchCommits(sha: sha)
         let newVersion = try incrementVersion(initialVersion, commits: commits)
         
@@ -19,10 +19,11 @@ struct Releaser {
             return nil
         }
         
-        try await session.createReference(version: newVersion.description, sha: sha)
+        let tag = vPrefix ? "v\(newVersion)" : newVersion.description
+        try await session.createReference(version: tag, sha: sha)
 
         if !tagOnly {
-            try await session.createRelease(version: newVersion.description)
+            try await session.createRelease(version: tag)
         }
         
         log("Released new version: \(newVersion)")
@@ -31,8 +32,8 @@ struct Releaser {
     
     private func fetchCommits(sha: String) async throws -> (initial: Version, commits: [String]) {
         do {
-            let initialVersion = try await fetchVersion()
-            let commits = try await session.compare(base: initialVersion.description, head: sha)
+            let (tag, initialVersion) = try await fetchLatestTag()
+            let commits = try await session.compare(base: tag, head: sha)
             return (initialVersion, commits)
         } catch GitHubAPIError.notFound {
             log("No previous release found, comparing to previous commit")
@@ -44,9 +45,16 @@ struct Releaser {
         }
     }
  
-    private func fetchVersion() async throws -> Version {
-        let release = try await session.latestRelease()
-        return Version(string: release) ?? Version(0, 0, 0)
+    /// The latest release may be tagged with or without a leading `v`, whichever style is used for the new tag.
+    /// The tag is returned as it was written, so that it can be resolved by Git.
+    private func fetchLatestTag() async throws -> (tag: String, version: Version) {
+        let tag = try await session.latestRelease()
+        let versionString = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        guard let version = Version(string: versionString) else {
+            let version = Version(0, 0, 0)
+            return (version.description, version)
+        }
+        return (tag, version)
     }
     
     private func incrementVersion(_ initialVersion: Version, commits: [String]) throws -> Version {
