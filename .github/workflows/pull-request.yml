@@ -34,3 +34,31 @@ jobs:
 
       - name: Run Tests
         run: swift test
+
+  build-linux:
+    # Nothing is published here: this checks that the binaries uploaded by
+    # release-binary.yml still build and run, e.g. when Dependabot bumps Swift.
+    name: Build static Linux binaries
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build Static Binaries
+        run: |
+          docker build -f .github/linux-build/Dockerfile --output type=local,dest=out .
+          file out/*
+
+      - name: Check binaries are statically linked
+        run: |
+          for BINARY in out/Run-linux-x86_64 out/Run-linux-aarch64; do
+            file "$BINARY" | grep -qE 'static(ally|-pie) linked' \
+              || { echo "$BINARY is not statically linked" >&2; exit 1; }
+          done
+
+      - name: Smoke test on glibc and musl
+        run: |
+          out/Run-linux-x86_64 --help
+          docker run --rm -v "$PWD/out:/out:ro" alpine /out/Run-linux-x86_64 --help
