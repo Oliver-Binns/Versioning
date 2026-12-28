@@ -37,11 +37,13 @@ RUN set -eu; \
 WORKDIR /src
 COPY . .
 
+# `-Xlinker -s` strips symbols and debug info, which otherwise make up much of
+# the size of these static binaries. Every Linux run of the action downloads one.
 RUN set -eu; \
     mkdir -p /out; \
     for ARCH in x86_64 aarch64; do \
-      swift build -c release --swift-sdk "${ARCH}-swift-linux-musl"; \
-      BIN_PATH="$(swift build -c release --swift-sdk "${ARCH}-swift-linux-musl" --show-bin-path)"; \
+      swift build -c release --swift-sdk "${ARCH}-swift-linux-musl" -Xlinker -s; \
+      BIN_PATH="$(swift build -c release --swift-sdk "${ARCH}-swift-linux-musl" -Xlinker -s --show-bin-path)"; \
       cp "${BIN_PATH}/Run" "/out/Run-linux-${ARCH}"; \
     done
 

@@ -50,6 +50,7 @@ jobs:
         run: |
           docker build -f .github/linux-build/Dockerfile --output type=local,dest=out .
           file out/*
+          ls -lh out
 
       - name: Check binaries are statically linked
         run: |
